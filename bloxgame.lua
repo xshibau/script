@@ -8193,13 +8193,6 @@ spawn(function()
         end
     end
 end);
-Webhook:Text("Webhook Url", "", function(Value)
-        end
-    );
-local v200 = Webhook:Toggle("Start Webhook", false, function(Value)
-     end
-); 
-
 
 
 
