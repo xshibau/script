@@ -1,7 +1,7 @@
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xshibau/script/refs/heads/main/kinghub.lua", true))()
 
 local Window = Library:CreateWindow({
-    Logo = "rbxassetid://137089341393891", -- Thay ID nh Logo ca m‡y v‡o ‚y
+    Logo = "rbxassetid://137089341393891", -- Thay ID nh Logo ca m√†y v√†o √¢y
     ToggleKey = Enum.KeyCode.RightControl
 })
 
@@ -311,7 +311,7 @@ local function GetHRP()
 	return char and char:FindFirstChild("HumanoidRootPart")
 end
 
--- TÏm "Small Tree" trong to‡n b workspace
+-- T√¨m "Small Tree" trong to√†n b workspace
 local function FindSmallTree()
 	for _, obj in ipairs(workspace:GetDescendants()) do
 		if obj.Name == "Small Tree" then
@@ -328,12 +328,12 @@ local function FindSmallTree()
 	return nil
 end
 
--- TÏm mc Inventory trong Player (hoc Backpack nu game d˘ng tÍn Û)
+-- T√¨m mc Inventory trong Player (hoc Backpack nu game d√πng t√™n √≥)
 local function GetInventoryContainer()
 	return LP:FindFirstChild("Inventory") or LP:FindFirstChild("Backpack")
 end
 
--- Cm cÙng c u tiÍn trong Inventory
+-- Cm c√¥ng c u ti√™n trong Inventory
 local function EquipFirstTool()
 	local char = LP.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -358,7 +358,7 @@ local function EquipFirstTool()
 	return nil
 end
 
--- KÌch hot to‡n b RemoteEvent (hoc RemoteFunction) bÍn trong Tool Û mi 1 gi‚y
+-- K√≠ch hot to√†n b RemoteEvent (hoc RemoteFunction) b√™n trong Tool √≥ mi 1 gi√¢y
 local function FireToolRemotesEverySecond(tool, targetPos)
 	if not tool then return end
 	local now = os.clock()
@@ -460,7 +460,7 @@ local function scanWorkspaceItems()
 
     table.sort(list)
     if #list == 0 then
-        table.insert(list, "KhÙng tÏm thy item")
+        table.insert(list, "Kh√¥ng t√¨m thy item")
     end
     return list
 end
@@ -478,7 +478,7 @@ local function getTargetPart(inst)
 end
 
 local function bringSingleItemToFront(itemName)
-    if not itemName or itemName == "KhÙng tÏm thy item" then return false end
+    if not itemName or itemName == "Kh√¥ng t√¨m thy item" then return false end
 
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -525,7 +525,7 @@ local ResetListBtn = Tree:Button("Reset List", function()
     elseif Drop and Drop.Update then
         Drop:Update(refreshed)
     elseif Main.Drop then
-        Drop = Tree:Drop("Chn V KhÌ", refreshed, function(selected)
+        Drop = Tree:Drop("Chn V Kh√≠", refreshed, function(selected)
             selectedItemName = selected
         end)
     end
@@ -688,7 +688,7 @@ local function applyLightingState()
     captureOriginalLighting()
     clearInfraredEffects()
 
-    -- S·ng va , gi chiu s‚u ch khÙng b lÛa trng xÛa
+    -- S√°ng va , gi chiu s√¢u ch kh√¥ng b l√≥a trng x√≥a
     if fullLightEnabled then
         Lighting.Ambient = Color3.fromRGB(115, 115, 115)
         Lighting.OutdoorAmbient = Color3.fromRGB(135, 135, 135)
@@ -707,7 +707,7 @@ local function applyLightingState()
         Lighting.ExposureCompensation = originalLighting.ExposureCompensation
     end
 
-    -- GÛc nhÏn hng ngoi: tÙng -cam nhit, tng tng phn v‡  s·ng va tm
+    -- G√≥c nh√¨n hng ngoi: t√¥ng -cam nhit, tng tng phn v√†  s√°ng va tm
     if infraredEnabled then
         Lighting.GlobalShadows = false
         Lighting.FogStart = 100000
