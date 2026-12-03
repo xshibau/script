@@ -750,3 +750,163 @@ local InfraredToggle = Tree:Toggle("Infrared Vision", false, function(state)
     applyLightingState()
 end)
 
+Tree:Section("Esp Kid")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local BEAM_HEIGHT = 2500
+local BEAM_WIDTH = 1.6
+
+local locateEnabled = false
+local updateConn = nil
+local activeBeams = {} -- [instance] = { beam = Beam, a0 = Attachment, a1 = Attachment, part = BasePart }
+
+local function isTargetFolderName(name)
+    local lower = string.lower(name)
+    return lower == "characters" or lower == "character"
+end
+
+local function isLostChildName(name)
+    return string.lower(name) == "lost child"
+end
+
+local function getCharacterContainers()
+    local containers = {}
+    for _, child in ipairs(workspace:GetChildren()) do
+        if isTargetFolderName(child.Name) then
+            table.insert(containers, child)
+        end
+    end
+    for _, desc in ipairs(workspace:GetDescendants()) do
+        if isTargetFolderName(desc.Name) and not table.find(containers, desc) then
+            table.insert(containers, desc)
+        end
+    end
+    return containers
+end
+
+local function getAnchorPart(obj)
+    if not obj or not obj.Parent then return nil end
+    if obj:IsA("BasePart") then
+        return obj
+    elseif obj:IsA("Model") then
+        return obj:FindFirstChild("HumanoidRootPart")
+            or obj:FindFirstChild("Head")
+            or obj.PrimaryPart
+            or obj:FindFirstChildWhichIsA("BasePart")
+    end
+    return nil
+end
+
+local function createSkyBeam(anchorPart)
+    local a0 = Instance.new("Attachment")
+    a0.Name = "LostChildBeamBottom"
+    a0.Position = Vector3.new(0, 0, 0)
+    a0.Parent = anchorPart
+
+    local a1 = Instance.new("Attachment")
+    a1.Name = "LostChildBeamTop"
+    a1.WorldPosition = anchorPart.Position + Vector3.new(0, BEAM_HEIGHT, 0)
+    a1.Parent = workspace.Terrain
+
+    local beam = Instance.new("Beam")
+    beam.Name = "LostChildSkyBeam"
+    beam.Attachment0 = a0
+    beam.Attachment1 = a1
+    beam.FaceCamera = true
+    beam.Width0 = BEAM_WIDTH
+    beam.Width1 = BEAM_WIDTH
+    beam.LightEmission = 1
+    beam.LightInfluence = 0
+    beam.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.15),
+        NumberSequenceKeypoint.new(0.8, 0.45),
+        NumberSequenceKeypoint.new(1, 0.95),
+    })
+    beam.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 60)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 140, 40)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 230, 90)),
+    })
+    beam.Parent = anchorPart
+
+    return {
+        beam = beam,
+        a0 = a0,
+        a1 = a1,
+        part = anchorPart,
+    }
+end
+
+local function removeBeamEntry(key)
+    local entry = activeBeams[key]
+    if not entry then return end
+    if entry.beam and entry.beam.Parent then entry.beam:Destroy() end
+    if entry.a0 and entry.a0.Parent then entry.a0:Destroy() end
+    if entry.a1 and entry.a1.Parent then entry.a1:Destroy() end
+    activeBeams[key] = nil
+end
+
+local function clearAllBeams()
+    for key in pairs(activeBeams) do
+        removeBeamEntry(key)
+    end
+end
+
+local function findLostChildTargets()
+    local found = {}
+    for _, container in ipairs(getCharacterContainers()) do
+        for _, obj in ipairs(container:GetDescendants()) do
+            if isLostChildName(obj.Name) and not obj:IsDescendantOf(LocalPlayer.Character or script) then
+                local part = getAnchorPart(obj)
+                if part then
+                    found[obj] = part
+                end
+            end
+        end
+    end
+    return found
+end
+
+local function stepSkyLocator()
+    if not locateEnabled then return end
+
+    local targets = findLostChildTargets()
+
+    -- Xóa cột của mục tiêu đã biến mất hoặc không còn hợp lệ
+    for key, entry in pairs(activeBeams) do
+        local currentPart = targets[key]
+        if not currentPart or not currentPart.Parent or entry.part ~= currentPart then
+            removeBeamEntry(key)
+        end
+    end
+
+    -- Tạo mới và cập nhật đầu cột luôn thẳng đứng lên trời theo vị trí hiện tại
+    for key, part in pairs(targets) do
+        local entry = activeBeams[key]
+        if not entry then
+            entry = createSkyBeam(part)
+            activeBeams[key] = entry
+        end
+        if entry.a1 and entry.a1.Parent then
+            entry.a1.WorldPosition = part.Position + Vector3.new(0, BEAM_HEIGHT, 0)
+        end
+    end
+end
+
+local LocateLostChildToggle = Main:Toggle("Locate Lost Child", false, function(state)
+    locateEnabled = state
+
+    if updateConn then
+        updateConn:Disconnect()
+        updateConn = nil
+    end
+
+    if state then
+        stepSkyLocator()
+        updateConn = RunService.Heartbeat:Connect(stepSkyLocator)
+    else
+        clearAllBeams()
+    end
+end)
