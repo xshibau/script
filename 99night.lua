@@ -895,7 +895,7 @@ local function stepSkyLocator()
     end
 end
 
-local LocateLostChildToggle = Main:Toggle("Locate Lost Child", false, function(state)
+local LocateLostChildToggle = Tree:Toggle("Esp Kid", false, function(state)
     locateEnabled = state
 
     if updateConn then
