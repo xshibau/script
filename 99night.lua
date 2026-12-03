@@ -910,3 +910,231 @@ local LocateLostChildToggle = Tree:Toggle("Esp Kid", false, function(state)
         clearAllBeams()
     end
 end)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local playerEspEnabled = false
+local itemEspEnabled = false
+
+local playerConn = nil
+local itemConn = nil
+
+local playerVisuals = {} -- [Player] = { highlight = Highlight, billboard = BillboardGui, label = TextLabel }
+local itemVisuals = {}   -- [Instance] = { billboard = BillboardGui, label = TextLabel, part = BasePart }
+
+local function isItemsFolderName(name)
+    local lower = string.lower(name)
+    return lower == "items" or lower == "item"
+end
+
+local function getItemContainers()
+    local containers = {}
+    for _, child in ipairs(workspace:GetChildren()) do
+        if isItemsFolderName(child.Name) then
+            table.insert(containers, child)
+        end
+    end
+    for _, desc in ipairs(workspace:GetDescendants()) do
+        if isItemsFolderName(desc.Name) and not table.find(containers, desc) then
+            table.insert(containers, desc)
+        end
+    end
+    return containers
+end
+
+local function getPrimaryPart(inst)
+    if not inst or not inst.Parent then return nil end
+    if inst:IsA("BasePart") then
+        return inst
+    elseif inst:IsA("Model") then
+        return inst.PrimaryPart
+            or inst:FindFirstChild("HumanoidRootPart")
+            or inst:FindFirstChildWhichIsA("BasePart")
+    elseif inst:IsA("Tool") then
+        return inst:FindFirstChild("Handle") or inst:FindFirstChildWhichIsA("BasePart", true)
+    end
+    return nil
+end
+
+local function createEspBillboard(adornee, titleText, strokeColor)
+    local gui = Instance.new("BillboardGui")
+    gui.Name = "CustomEspTag"
+    gui.Adornee = adornee
+    gui.Size = UDim2.new(0, 160, 0, 36)
+    gui.StudsOffset = Vector3.new(0, 2.6, 0)
+    gui.AlwaysOnTop = true
+    gui.MaxDistance = 2000
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Text = titleText
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextStrokeColor3 = strokeColor
+    label.TextStrokeTransparency = 0.15
+    label.TextScaled = true
+    label.Font = Enum.Font.GothamBold
+    label.Parent = gui
+
+    gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    return gui, label
+end
+
+-- ================= ESP PLAYER =================
+local function clearPlayerVisual(plr)
+    local entry = playerVisuals[plr]
+    if not entry then return end
+    if entry.highlight and entry.highlight.Parent then entry.highlight:Destroy() end
+    if entry.billboard and entry.billboard.Parent then entry.billboard:Destroy() end
+    playerVisuals[plr] = nil
+end
+
+local function clearAllPlayerEsp()
+    for plr in pairs(playerVisuals) do
+        clearPlayerVisual(plr)
+    end
+end
+
+local function stepPlayerEsp()
+    if not playerEspEnabled then return end
+
+    local myChar = LocalPlayer.Character
+    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+
+    for plr, entry in pairs(playerVisuals) do
+        if plr.Parent ~= Players or not plr.Character or not plr.Character:FindFirstChild("HumanoidRootPart") then
+            clearPlayerVisual(plr)
+        end
+    end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            local char = plr.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+            if char and hrp and hum and hum.Health > 0 then
+                local entry = playerVisuals[plr]
+                if not entry or entry.highlight.Parent ~= char or entry.billboard.Adornee ~= hrp then
+                    clearPlayerVisual(plr)
+
+                    local hl = Instance.new("Highlight")
+                    hl.Name = "PlayerEspHighlight"
+                    hl.Adornee = char
+                    hl.FillColor = Color3.fromRGB(255, 70, 70)
+                    hl.OutlineColor = Color3.fromRGB(255, 190, 190)
+                    hl.FillTransparency = 0.65
+                    hl.OutlineTransparency = 0.1
+                    hl.Parent = char
+
+                    local bb, lbl = createEspBillboard(hrp, plr.Name, Color3.fromRGB(160, 20, 20))
+                    entry = { highlight = hl, billboard = bb, label = lbl }
+                    playerVisuals[plr] = entry
+                end
+
+                local distText = ""
+                if myRoot then
+                    local dist = math.floor((hrp.Position - myRoot.Position).Magnitude)
+                    distText = string.format(" [%dm]", dist)
+                end
+                entry.label.Text = string.format("%s | %dHP%s", plr.DisplayName, math.floor(hum.Health), distText)
+            else
+                clearPlayerVisual(plr)
+            end
+        end
+    end
+end
+
+-- ================= ESP ITEMS =================
+local function clearItemVisual(inst)
+    local entry = itemVisuals[inst]
+    if not entry then return end
+    if entry.billboard and entry.billboard.Parent then entry.billboard:Destroy() end
+    itemVisuals[inst] = nil
+end
+
+local function clearAllItemEsp()
+    for inst in pairs(itemVisuals) do
+        clearItemVisual(inst)
+    end
+end
+
+local function scanTrackedItems()
+    local tracked = {}
+    for _, container in ipairs(getItemContainers()) do
+        for _, obj in ipairs(container:GetDescendants()) do
+            if obj:IsA("Model") or obj:IsA("BasePart") or obj:IsA("Tool") then
+                local part = getPrimaryPart(obj)
+                if part then
+                    tracked[obj] = part
+                end
+            end
+        end
+    end
+    return tracked
+end
+
+local function stepItemEsp()
+    if not itemEspEnabled then return end
+
+    local myChar = LocalPlayer.Character
+    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+    local currentItems = scanTrackedItems()
+
+    for inst, entry in pairs(itemVisuals) do
+        local p = currentItems[inst]
+        if not p or not p.Parent or entry.part ~= p then
+            clearItemVisual(inst)
+        end
+    end
+
+    for inst, part in pairs(currentItems) do
+        local entry = itemVisuals[inst]
+        if not entry then
+            local bb, lbl = createEspBillboard(part, inst.Name, Color3.fromRGB(20, 120, 90))
+            entry = { billboard = bb, label = lbl, part = part }
+            itemVisuals[inst] = entry
+        end
+
+        if myRoot then
+            local dist = math.floor((part.Position - myRoot.Position).Magnitude)
+            entry.label.Text = string.format("%s [%dm]", inst.Name, dist)
+        else
+            entry.label.Text = inst.Name
+        end
+    end
+end
+
+-- ================= TOGGLES =================
+local EspPlayerToggle = Tree:Toggle("ESP Player", false, function(state)
+    playerEspEnabled = state
+    if playerConn then
+        playerConn:Disconnect()
+        playerConn = nil
+    end
+
+    if state then
+        stepPlayerEsp()
+        playerConn = RunService.Heartbeat:Connect(stepPlayerEsp)
+    else
+        clearAllPlayerEsp()
+    end
+end)
+
+local EspItemsToggle = Tree:Toggle("ESP Items", false, function(state)
+    itemEspEnabled = state
+    if itemConn then
+        itemConn:Disconnect()
+        itemConn = nil
+    end
+
+    if state then
+        stepItemEsp()
+        itemConn = RunService.Heartbeat:Connect(stepItemEsp)
+    else
+        clearAllItemEsp()
+    end
+end)
+
